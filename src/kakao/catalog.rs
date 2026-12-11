@@ -35,14 +35,13 @@ impl RoomCatalog {
                 "KakaoTalk 앱 경로를 찾지 못했습니다. NOA_KAKAO_PATH를 지정하세요".to_string(),
             )
         })?;
-        let database_dir = app_path.join("databases");
-        let primary = database_dir.join("KakaoTalk.db");
-        if !primary.exists() {
-            return Err(NoaError::Database(format!(
+        let database_dir = super::database_dir(app_path).ok_or_else(|| {
+            NoaError::Database(format!(
                 "KakaoTalk.db가 없습니다: {}",
-                primary.display()
-            )));
-        }
+                app_path.join("databases").display()
+            ))
+        })?;
+        let primary = database_dir.join("KakaoTalk.db");
         let connection = Connection::open_in_memory()
             .map_err(|error| NoaError::Database(format!("SQLite 초기화 실패: {error}")))?;
         attach(&connection, &primary, "db1", None)?;

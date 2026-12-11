@@ -106,7 +106,7 @@ public final class KakaoSignatureResolver {
     }
 
     /**
-     * Resolves every startup-safe semantic binding without invoking a KakaoTalk action.
+     * Resolves startup bindings without invoking a KakaoTalk action.
      * This is intentionally driven only by DEX source and call-graph signatures.
      */
     public static String verifySignatures() throws Exception {
@@ -127,11 +127,25 @@ public final class KakaoSignatureResolver {
         };
         List<String> resolved = new ArrayList<>();
         for (String role : roles) {
-            resolved.add(role + "=" + classFor(role).getName());
+            try {
+                resolved.add(role + "=" + classFor(role).getName());
+            } catch (ReflectiveOperationException unavailable) {
+                // Command bindings are checked again when the command runs.
+                resolved.add(role + "=unavailable (" + unavailable.getMessage() + ")");
+            }
         }
-        resolved.add(KakaoOperationResolver.verify("chat-on-room", "room-api"));
-        resolved.add(KakaoOperationResolver.verify("join-link", "room-api"));
-        resolved.add(KakaoOperationResolver.verify("prepare-resend", "sending-log-manager"));
+        String[][] operations = {
+            {"chat-on-room", "room-api"},
+            {"join-link", "room-api"},
+            {"prepare-resend", "sending-log-manager"},
+        };
+        for (String[] operation : operations) {
+            try {
+                resolved.add(KakaoOperationResolver.verify(operation[0], operation[1]));
+            } catch (ReflectiveOperationException unavailable) {
+                resolved.add(operation[0] + "=unavailable (" + unavailable.getMessage() + ")");
+            }
+        }
         resolved.add("loco-state=" + KakaoLocoStateResolver.describe());
         return String.join(", ", resolved);
     }

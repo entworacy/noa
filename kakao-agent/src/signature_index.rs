@@ -41,6 +41,7 @@ const TARGET_SOURCES: &[&str] = &[
     "LocoReq.kt",
     "LocoJob.kt",
     "ChatRoomListManagerProvider.kt",
+    "ModuleFacades.kt",
 ];
 const MAX_DEX_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -547,8 +548,11 @@ mod tests {
         let index = SignatureIndex::read_apks(&paths).expect("read APK DEX index");
         println!("{}\n{}", index.description(), index.encode().unwrap());
         for source in TARGET_SOURCES {
-            // The provider is new in 26.9.x; legacy APKs use a companion singleton.
-            if *source == "ChatRoomListManagerProvider.kt" {
+            // These providers are version-specific.
+            if matches!(
+                *source,
+                "ChatRoomListManagerProvider.kt" | "ModuleFacades.kt"
+            ) {
                 continue;
             }
             assert!(

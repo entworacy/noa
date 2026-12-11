@@ -218,7 +218,7 @@ fn find_kakao_path(user_id: i32) -> Option<PathBuf> {
         PathBuf::from("/data_mirror/data_ce/null/0/com.kakao.talk"),
     ]
     .into_iter()
-    .find(|path| path.join("databases/KakaoTalk.db").exists())
+    .find(|path| crate::kakao::database_dir(path).is_some())
 }
 
 #[cfg(test)]
