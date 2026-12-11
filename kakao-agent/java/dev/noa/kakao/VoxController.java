@@ -196,11 +196,16 @@ public final class VoxController {
             if (existing != null) return existing;
             ClassLoader loader = context.getClass().getClassLoader();
             Class<?> facadeType = load(loader, FACADE);
-            Class<?> factoryType = factoryType(loader);
-            Constructor<?> constructor = factoryType.getDeclaredConstructor();
+            Constructor<?> constructor;
+            try {
+                constructor = factoryConstructor(loader);
+            } catch (ClassNotFoundException absent) {
+                facade = moduleFacade(facadeType);
+                return facade;
+            }
             constructor.setAccessible(true);
             Object factory = constructor.newInstance();
-            for (Method method : factoryType.getMethods()) {
+            for (Method method : constructor.getDeclaringClass().getMethods()) {
                 if (method.getParameterTypes().length == 1
                         && method.getParameterTypes()[0].getName().equals("android.content.Context")
                         && facadeType.isAssignableFrom(method.getReturnType())) {
@@ -216,12 +221,32 @@ public final class VoxController {
         }
     }
 
-    private static Class<?> factoryType(ClassLoader loader) throws ClassNotFoundException {
+    private static Object moduleFacade(Class<?> facadeType) throws Exception {
+        Method provider = null;
+        for (Class<?> type : KakaoSignatureResolver.sourceClasses("ModuleFacades.kt")) {
+            for (Method method : type.getDeclaredMethods()) {
+                if (!Modifier.isStatic(method.getModifiers()) || method.isSynthetic()
+                        || method.getParameterTypes().length != 0
+                        || method.getReturnType() != facadeType) continue;
+                if (provider != null) {
+                    throw new NoSuchMethodException("Ambiguous VoxModuleFacade provider");
+                }
+                provider = method;
+            }
+        }
+        if (provider == null) throw new NoSuchMethodException("VoxModuleFacade provider");
+        provider.setAccessible(true);
+        Object value = provider.invoke(null);
+        if (value == null) throw new IllegalStateException("VoxModuleFacade provider returned null");
+        return value;
+    }
+
+    private static Constructor<?> factoryConstructor(ClassLoader loader) throws ClassNotFoundException {
         for (String name : FACADE_FACTORIES) {
             try {
-                return Class.forName(name, true, loader);
-            } catch (ClassNotFoundException absent) {
-                // KakaoTalk moved the factory in 26.9.x; retain the legacy path.
+                return Class.forName(name, false, loader).getDeclaredConstructor();
+            } catch (ClassNotFoundException | NoSuchMethodException unavailable) {
+                // The legacy factory may still exist with a different constructor.
             }
         }
         throw new ClassNotFoundException("No supported VoxModuleFacade factory is installed");
